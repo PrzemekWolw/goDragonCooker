@@ -213,13 +213,13 @@ struct Registry {
                 int def;
                 const char* tip;
             } bits[] = {
-                {"qNormal", "gdc.format.qNormal.label", 12,
+                {"qNormal", "gdc.format.qNormal.label", 16,
                  "gdc.format.qNormal.tooltip"},
                 {"qUv", "gdc.format.qUv.label", 16,
                  "gdc.format.qUv.tooltip"},
-                {"qColor", "gdc.format.qColor.label", 10,
+                {"qColor", "gdc.format.qColor.label", 12,
                  "gdc.format.qColor.tooltip"},
-                {"qGeneric", "gdc.format.qGeneric.label", 12,
+                {"qGeneric", "gdc.format.qGeneric.label", 16,
                  "gdc.format.qGeneric.tooltip"}};
             for (const auto& b : bits) {
                 SettingDef q = intSetting(b.key, b.label, 1, 30, b.def, b.tip);

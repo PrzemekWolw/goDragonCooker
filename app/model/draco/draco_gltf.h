@@ -6,10 +6,10 @@ namespace model {
 
 struct DracoOptions {
     int level = 10; // 0..10, higher is smaller and slower
-    int qNormal = 12;
+    int qNormal = 16;
     int qUv = 16;
-    int qColor = 10;
-    int qGeneric = 12; // tangents; joints and weights stay lossless
+    int qColor = 12;
+    int qGeneric = 16; // tangents; joints and weights stay lossless
 };
 
 // Rewrites a glTF 2.0 file (.glb, or .gltf with external buffers) in place so triangle primitives
