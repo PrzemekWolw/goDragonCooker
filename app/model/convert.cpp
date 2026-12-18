@@ -113,6 +113,7 @@ ScenePtr gltfScene(const aiScene& in)
         }
     };
     walk(walk, copy->mRootNode);
+    ts::dropSwappedColorSets(*copy);
     ts::colorsToLinear(*copy);
     // A material used with and without vertex colors would split on import; give the plain uses white colors.
     std::vector<char> colored, plain;

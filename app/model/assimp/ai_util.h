@@ -61,6 +61,9 @@ void vertexColorUse(const aiScene& scene, std::vector<char>& colored, std::vecto
 void gltfColorsToSrgb(aiScene& scene);
 // COLOR_0 from sRGB back to linear, for writing glTF.
 void colorsToLinear(aiScene& scene);
+// The game reads only color set 0, and that swap would put a later set in its place: remove the later sets of
+// a mesh whose set 0 is all white.
+void dropSwappedColorSets(aiScene& scene);
 
 // aiString caps at 1 KB, so the JSON is split over "<key>.0", "<key>.1", ...
 void putJsonMeta(aiMetadata*& meta, const char* key, const nlohmann::json& value);

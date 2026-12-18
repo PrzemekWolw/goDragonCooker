@@ -87,14 +87,19 @@ void mapColor0(aiScene& scene, F f)
     }
 }
 
+bool whiteWithLaterSet(const aiMesh* m)
+{
+    return m->HasVertexColors(0) && m->HasVertexColors(1) &&
+           std::all_of(m->mColors[0], m->mColors[0] + m->mNumVertices, [](const aiColor4D& c) { return c == aiColor4D(1, 1, 1, 1); });
+}
+
 } // namespace
 
 void gltfColorsToSrgb(aiScene& scene)
 {
     for (unsigned i = 0; i < scene.mNumMeshes; ++i) {
         aiMesh* m = scene.mMeshes[i];
-        if (m->HasVertexColors(0) && m->HasVertexColors(1) &&
-            std::all_of(m->mColors[0], m->mColors[0] + m->mNumVertices, [](const aiColor4D& c) { return c == aiColor4D(1, 1, 1, 1); })) {
+        if (whiteWithLaterSet(m)) {
             std::swap(m->mColors[0], m->mColors[1]);
         }
     }
@@ -104,6 +109,20 @@ void gltfColorsToSrgb(aiScene& scene)
 void colorsToLinear(aiScene& scene)
 {
     mapColor0(scene, [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); });
+}
+
+void dropSwappedColorSets(aiScene& scene)
+{
+    for (unsigned i = 0; i < scene.mNumMeshes; ++i) {
+        aiMesh* m = scene.mMeshes[i];
+        if (!whiteWithLaterSet(m)) {
+            continue;
+        }
+        for (unsigned set = 1; set < AI_MAX_NUMBER_OF_COLOR_SETS; ++set) {
+            delete[] m->mColors[set];
+            m->mColors[set] = nullptr;
+        }
+    }
 }
 
 namespace {

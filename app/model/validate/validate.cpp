@@ -828,7 +828,8 @@ ValidationReport compareSummaries(const Summary& src, const Summary& dst, const 
     auto line = [&](Verdict v, const std::string& text) { addLine(rep, v, text); };
 
     const double diag = std::max(double(src.diagonal()), 1e-6);
-    const double posTol = tol.posRel * diag;
+    // Bone matrices stored as float TRS move a skinned point by a few 1e-5 of the model size.
+    const double posTol = tol.posRel * diag * (src.skinnedMeshes ? 10.0 : 1.0);
 
     // --- structure ---
     {
@@ -919,6 +920,9 @@ ValidationReport compareSummaries(const Summary& src, const Summary& dst, const 
                 const Corner& x = a->c[i];
                 const Corner& y = b->c[map[i]];
                 c += std::min(1.0, double(std::fabs(x.uv0.x - y.uv0.x) + std::fabs(x.uv0.y - y.uv0.y)));
+                if (src.hasUv1 && dst.hasUv1) {
+                    c += std::min(1.0, double(std::fabs(x.uv1.x - y.uv1.x) + std::fabs(x.uv1.y - y.uv1.y)));
+                }
                 c += 0.5 * (1.0 - std::clamp(double(dot(x.nrm, y.nrm)), -1.0, 1.0));
                 c += (x.tangent.w < 0) != (y.tangent.w < 0) ? 0.25 : 0.0;
                 c += 0.1 * (1.0 - std::clamp(double(dot(Vec3{x.tangent.x, x.tangent.y, x.tangent.z}, Vec3{y.tangent.x, y.tangent.y, y.tangent.z})),
