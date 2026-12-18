@@ -30,6 +30,8 @@ struct AiToTsOptions {
     int minFps = 15;
     int maxFps = 60;
     int exporterVersion = kExporterCollada;
+    // The game keeps clip names from COLLADA; from any other format a lone clip becomes "ambient".
+    bool collada = false;
 };
 
 bool assimpToShape(const aiScene& scene, const AiToTsOptions& options, Shape& shape, std::vector<std::string>& warnings,

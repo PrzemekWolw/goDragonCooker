@@ -17,6 +17,9 @@
 namespace model {
 namespace {
 
+// Placeholders an importer or the converter gives triangles without a material read as no material.
+std::string materialName(const std::string& name) { return name == "NoMaterial" || name == "DefaultMaterial" ? std::string() : name; }
+
 void foldMeshNodes(aiScene& scene, const std::function<std::string(const std::string&, const std::string&)>& rule)
 {
     auto walk = [&](auto& self, aiNode* n) -> void {
@@ -145,7 +148,7 @@ Summary summarize(const Shape& shape, const DetailFilter& filter)
         }
     }
     for (const Material& m : shape.materials) {
-        s.materials.push_back(m.name);
+        s.materials.push_back(materialName(m.name));
     }
 
     const int highestVisible = shape.highestVisibleDetail();
@@ -297,7 +300,7 @@ Summary summarize(const aiScene& scene, const SceneNames& names)
     for (unsigned i = 0; i < scene.mNumMaterials; ++i) {
         aiString name;
         scene.mMaterials[i]->Get(AI_MATKEY_NAME, name);
-        s.materials.push_back(name.length || !names.tsNames ? name.C_Str() : "material" + std::to_string(i));
+        s.materials.push_back(materialName(name.C_Str()));
     }
 
     // Detail sizes always follow the TS builder's reading; object names only in TS mode.

@@ -56,6 +56,12 @@ bool lodAnchor(const aiNode* node);
 // used both ways into "name" and "name.001".
 void vertexColorUse(const aiScene& scene, std::vector<char>& colored, std::vector<char>& plain);
 
+// glTF vertex colors are linear; the game stores them as sRGB. Reading does what the game does: an all-white
+// COLOR_0 next to a COLOR_1 is Blender's placeholder and swaps with it, then COLOR_0 becomes sRGB.
+void gltfColorsToSrgb(aiScene& scene);
+// COLOR_0 from sRGB back to linear, for writing glTF.
+void colorsToLinear(aiScene& scene);
+
 // aiString caps at 1 KB, so the JSON is split over "<key>.0", "<key>.1", ...
 void putJsonMeta(aiMetadata*& meta, const char* key, const nlohmann::json& value);
 // Looks on the scene, its root node and the root's direct children (glTF may wrap the root).

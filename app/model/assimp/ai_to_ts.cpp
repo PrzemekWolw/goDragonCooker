@@ -29,6 +29,7 @@ struct NodeInfo {
     Mat4 world;
     Mat4 rigid;
     bool mirrored = false;
+    bool dropped = false; // past the game's node limit, with everything under it
     int ts = -1;     // shape node index, -1 when the node collapses into its parent
     int parent = -1; // index into the NodeInfo list
 };
@@ -90,11 +91,21 @@ struct Converter {
     void buildNodes()
     {
         std::unordered_set<std::string> taken;
+        int dropped = 0;
         for (NodeInfo& info : nodes) {
             const aiNode* n = info.ai;
             const bool isRoot = n == scene.mRootNode;
+            if (info.parent >= 0 && nodes[info.parent].dropped) {
+                info.dropped = true;
+                continue;
+            }
             // A meshless scene root is an importer container, except when it is the base* node itself.
             if ((isRoot && n->mNumMeshes == 0 && !isBaseStart(n)) || generatedNode(*n, collapseNames)) {
+                continue;
+            }
+            if (int(shape.nodes.size()) >= kMaxSetBits) {
+                info.dropped = true;
+                ++dropped;
                 continue;
             }
             const int parent = shapeAncestor(info.parent);
@@ -110,6 +121,9 @@ struct Converter {
             shape.nodes.push_back(node);
             shape.defaultRotations.push_back(toQuat16(r));
             shape.defaultTranslations.push_back(t);
+        }
+        if (dropped) {
+            warn(format(tr("gdc.model.note.nodeLimit"), kMaxSetBits, dropped));
         }
         tsWorld = shape.defaultWorldTransforms();
     }
@@ -146,6 +160,9 @@ struct Converter {
         for (const MeshNodeObject& mn : naming.meshNodes) {
             const int i = infoOf.at(mn.node);
             const NodeInfo& info = nodes[i];
+            if (info.dropped) {
+                continue;
+            }
             const std::string& unique = mn.object;
             const int size = mn.size;
             const std::string key = toLower(unique);
@@ -174,14 +191,14 @@ struct Converter {
             return it->second;
         }
         Material mat;
-        if (aiIndex < scene.mNumMaterials) {
-            aiString name;
-            if (scene.mMaterials[aiIndex]->Get(AI_MATKEY_NAME, name) == AI_SUCCESS) {
-                mat.name = name.C_Str();
-            }
+        aiString name;
+        if (aiIndex < scene.mNumMaterials && scene.mMaterials[aiIndex]->Get(AI_MATKEY_NAME, name) == AI_SUCCESS) {
+            mat.name = name.C_Str();
         }
+        // The game draws an unnamed material as no material.
         if (mat.name.empty()) {
-            mat.name = format("material%u", aiIndex);
+            materialMap.emplace(aiIndex, uint32_t(Primitive::NoMaterial));
+            return Primitive::NoMaterial;
         }
         const uint32_t index = uint32_t(shape.materials.size());
         shape.materials.push_back(mat);
@@ -701,6 +718,7 @@ struct Converter {
             }
         }
 
+        const bool namedClips = opt.collada || clips.size() > 1;
         for (const Clip& clip : clips) {
             const int fps = std::clamp(int(1.0 / clip.minKeyDelta + 0.5), opt.minFps, opt.maxFps);
             const float duration = float(clip.endTime);
@@ -750,7 +768,7 @@ struct Converter {
             }
 
             Sequence seq;
-            seq.nameIndex = shape.addName(clip.name.empty() ? "ambient" : clip.name);
+            seq.nameIndex = shape.addName(namedClips && !clip.name.empty() ? clip.name : "ambient");
             seq.flags = uint32_t(SequenceFlag::Cyclic);
             seq.priority = 5;
             seq.duration = duration;

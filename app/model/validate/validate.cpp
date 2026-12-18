@@ -370,8 +370,8 @@ void checkUpAxis(ValidationReport& rep, UpAxis expected, const RawFrame& raw, co
             text = format(tr("gdc.model.warn.upWrong"), axisLabel(*raw.declared, raw.declaredNegative).c_str(), upAxisName(expected));
         }
     }
-    // FBX UnitScaleFactor and COLLADA meter. The game multiplies the model by this and does not
-    // convert FBX centimeters into meters, so only 1 keeps the original size.
+    // FBX UnitScaleFactor / 100 and COLLADA meter. The game multiplies the model by this, so only 1 keeps the
+    // original size.
     if (raw.gameScale) {
         j["unitScale"] = *raw.gameScale;
         if (std::abs(*raw.gameScale - 1.0) > 1e-4) {
@@ -595,15 +595,12 @@ std::set<std::string> usedMaterials(const Summary& s)
 {
     std::set<std::string> used;
     for (const Tri& t : s.tris) {
-        if (t.material >= 0 && t.material < int(s.materials.size())) {
+        if (t.material >= 0 && t.material < int(s.materials.size()) && !s.materials[t.material].empty()) {
             used.insert(s.materials[t.material]);
         }
     }
     return used;
 }
-
-// Placeholder materials the converter or an importer gives triangles that had none.
-bool placeholderMaterial(const std::string& name) { return name == "NoMaterial" || name == "DefaultMaterial"; }
 
 // Node tree, node poses, mesh names, detail levels and material names against the source.
 void checkStructure(ValidationReport& rep, const Summary& src, const Summary& dst, const Capabilities& caps, const Tolerance& tol,
@@ -784,9 +781,6 @@ void checkStructure(ValidationReport& rep, const Summary& src, const Summary& ds
     // --- material names ---
     if (caps.materials) {
         const std::set<std::string> usedA = usedMaterials(src), usedB = usedMaterials(dst);
-        const bool untextured = std::any_of(src.tris.begin(), src.tris.end(), [&](const Tri& t) {
-            return t.material < 0 || t.material >= int(src.materials.size()) || src.materials[t.material].empty();
-        });
         std::vector<std::string> lost, added, unused;
         for (const std::string& m : usedA) {
             if (!usedB.count(m)) {
@@ -794,7 +788,7 @@ void checkStructure(ValidationReport& rep, const Summary& src, const Summary& ds
             }
         }
         for (const std::string& m : usedB) {
-            if (!usedA.count(m) && !(untextured && placeholderMaterial(m))) {
+            if (!usedA.count(m)) {
                 added.push_back(m);
             }
         }
@@ -1177,7 +1171,7 @@ ValidationReport compareSummaries(const Summary& src, const Summary& dst, const 
             nlohmann::json jc = nlohmann::json::object();
             for (const auto& [name, n] : counts) {
                 jc[name] = {n.first, n.second};
-                if (n.first != n.second && !(placeholderMaterial(name) && !n.first) && !(name.empty() && !n.second)) {
+                if (n.first != n.second && !(name.empty() && !n.second)) {
                     differ.push_back(format("%s %zu -> %zu", name.empty() ? "-" : name.c_str(), n.first, n.second));
                 }
             }

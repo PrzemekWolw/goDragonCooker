@@ -74,7 +74,7 @@ struct Exporter {
         }
         if (noMaterialIndex < 0) {
             noMaterialIndex = int(materials.size());
-            materials.push_back(namedMaterial("NoMaterial"));
+            materials.push_back(new aiMaterial); // unnamed means no material; writeAssimp names it per format
         }
         return unsigned(noMaterialIndex);
     }
@@ -587,7 +587,7 @@ struct Exporter {
         buildAnimations();
 
         if (materials.empty()) {
-            materials.push_back(namedMaterial("NoMaterial"));
+            materials.push_back(new aiMaterial);
         }
         scene->mNumMaterials = fillArray(scene->mMaterials, materials);
         scene->mNumMeshes = fillArray(scene->mMeshes, meshes);

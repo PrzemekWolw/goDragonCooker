@@ -1,6 +1,7 @@
 #include "model/model.h"
 
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <set>
@@ -13,6 +14,7 @@
 #include "core/i18n.h"
 #include "core/platform.h"
 #include "core/strings.h"
+#include "model/assimp/ai_util.h"
 #include "model/axis.h"
 #include "model/formats.h"
 #include "model/ts/ts_io.h"
@@ -170,6 +172,18 @@ void compactChannels(aiScene& scene)
     }
 }
 
+// Assimp's stand-in for a mesh without a material in COLLADA and FBX. The game draws it as no material, which
+// is what an unnamed material means everywhere else.
+void unnameDefaultMaterial(aiScene& scene)
+{
+    for (unsigned i = 0; i < scene.mNumMaterials; ++i) {
+        aiString name;
+        if (scene.mMaterials[i]->Get(AI_MATKEY_NAME, name) == AI_SUCCESS && std::strcmp(name.C_Str(), "DefaultMaterial") == 0) {
+            scene.mMaterials[i]->RemoveProperty(AI_MATKEY_NAME);
+        }
+    }
+}
+
 // COLLADA without <animation_clip>: the game wraps every <animation> in one cyclic sequence called "ambient",
 // while Assimp reports one aiAnimation per element. The first channel of a node wins.
 void mergeIntoAmbient(aiScene& scene)
@@ -317,6 +331,12 @@ bool Model::load(const std::string& path, std::string& error, std::vector<std::s
         undoGltfPrimitiveNames(*loadedScene);
     }
     compactChannels(*loadedScene);
+    if (ext == ".glb" || ext == ".gltf") {
+        ts::gltfColorsToSrgb(*loadedScene);
+    }
+    if (collada || ext == ".fbx") {
+        unnameDefaultMaterial(*loadedScene);
+    }
     if (mergeAnimations) {
         mergeIntoAmbient(*loadedScene);
     }
@@ -333,6 +353,13 @@ bool Model::load(const std::string& path, std::string& error, std::vector<std::s
             rotateScene(*loadedScene, yUpToZUp());
         }
         upNote = format("%s-up (%s) -> Z-up", upAxisName(frame), ext.c_str());
+        const double unit = ext == ".fbx" ? fbxGameScale(*loadedScene).value_or(1.0) : 1.0;
+        if (unit != 1.0) {
+            aiMatrix4x4 scale;
+            aiMatrix4x4::Scaling(aiVector3D(float(unit)), scale);
+            loadedScene->mRootNode->mTransformation = scale * loadedScene->mRootNode->mTransformation;
+            upNote += format(", unit x%g", unit);
+        }
     }
     fromTs = false;
     return true;
@@ -350,7 +377,9 @@ const ts::Shape* Model::shape(const ts::AiToTsOptions& options, std::vector<std:
     if (!convertedShape || !sameOptions(options, convertedShapeOptions)) {
         ts::Shape shape;
         std::vector<std::string> w;
-        if (!ts::assimpToShape(*loadedScene, options, shape, w, error)) {
+        ts::AiToTsOptions o = options;
+        o.collada = modelExtension(sourcePath) == ".dae";
+        if (!ts::assimpToShape(*loadedScene, o, shape, w, error)) {
             return nullptr;
         }
         convertedShape = std::move(shape);

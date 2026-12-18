@@ -141,6 +141,20 @@ bool restoreNodeNames(json& g)
     return changed;
 }
 
+bool unnameMaterials(json& g)
+{
+    bool changed = false;
+    if (g.contains("materials") && g["materials"].is_array()) {
+        for (json& m : g["materials"]) {
+            if (m.is_object() && m.value("name", std::string()) == kUnnamedMaterial) {
+                m.erase("name");
+                changed = true;
+            }
+        }
+    }
+    return changed;
+}
+
 } // namespace
 
 bool readGltfFile(const std::string& path, GltfFile& file, std::string& error)
@@ -213,7 +227,8 @@ bool gltfDropEmptyRoot(const std::string& path, std::string& error)
         dropRoot(file.json);
     }
     const bool renamed = restoreNodeNames(file.json);
-    return (!dropped && !renamed) || writeGltfFile(path, file, error);
+    const bool unnamed = unnameMaterials(file.json);
+    return (!dropped && !renamed && !unnamed) || writeGltfFile(path, file, error);
 }
 
 } // namespace model

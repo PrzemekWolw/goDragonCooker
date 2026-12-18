@@ -1,6 +1,7 @@
 #include "model/assimp/ai_util.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -70,6 +71,39 @@ void vertexColorUse(const aiScene& scene, std::vector<char>& colored, std::vecto
             (m->HasVertexColors(0) ? colored : plain)[m->mMaterialIndex] = 1;
         }
     }
+}
+
+namespace {
+
+template <class F>
+void mapColor0(aiScene& scene, F f)
+{
+    for (unsigned i = 0; i < scene.mNumMeshes; ++i) {
+        aiMesh* m = scene.mMeshes[i];
+        for (unsigned v = 0; m->mColors[0] && v < m->mNumVertices; ++v) {
+            aiColor4D& c = m->mColors[0][v];
+            c = aiColor4D(f(c.r), f(c.g), f(c.b), c.a);
+        }
+    }
+}
+
+} // namespace
+
+void gltfColorsToSrgb(aiScene& scene)
+{
+    for (unsigned i = 0; i < scene.mNumMeshes; ++i) {
+        aiMesh* m = scene.mMeshes[i];
+        if (m->HasVertexColors(0) && m->HasVertexColors(1) &&
+            std::all_of(m->mColors[0], m->mColors[0] + m->mNumVertices, [](const aiColor4D& c) { return c == aiColor4D(1, 1, 1, 1); })) {
+            std::swap(m->mColors[0], m->mColors[1]);
+        }
+    }
+    mapColor0(scene, [](float c) { return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f; });
+}
+
+void colorsToLinear(aiScene& scene)
+{
+    mapColor0(scene, [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); });
 }
 
 namespace {

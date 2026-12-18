@@ -33,14 +33,17 @@ UpAxis writerUp(const std::string& formatId);
 // The <up_axis> of a COLLADA document's text, or `missing` when it has none.
 UpAxis colladaUpAxis(const std::string& text, UpAxis missing);
 
+// The scale the game gives an FBX: UnitScaleFactor (centimeters per file unit) / 100. Assimp only reports the
+// factor, the game applies it. Absent when the file has no UnitScaleFactor.
+std::optional<double> fbxGameScale(const aiScene& scene);
+
 // What an exported file says and holds, read without any up-axis conversion.
 struct RawFrame {
     bool ok = false;
     std::string error;
     std::optional<UpAxis> declared; // COLLADA <up_axis>, FBX UpAxis; none for formats without the field
     bool declaredNegative = false;  // FBX -Y etc.
-    // Factor the game's assimp applies to the stored numbers. FBX UnitScaleFactor (centimeters per unit,
-    // baked into the root; the game does not convert centimeters to meters) and COLLADA <unit meter>.
+    // Factor the game applies to the stored numbers: fbxGameScale, or COLLADA <unit meter>.
     // 1 means one stored unit stays one meter. Absent when the format has no unit field.
     std::optional<double> gameScale;
     ts::Box bounds;                 // world-space bounds of the triangles as stored, times gameScale for FBX

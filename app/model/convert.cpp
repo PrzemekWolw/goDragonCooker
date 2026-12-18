@@ -113,6 +113,7 @@ ScenePtr gltfScene(const aiScene& in)
         }
     };
     walk(walk, copy->mRootNode);
+    ts::colorsToLinear(*copy);
     // A material used with and without vertex colors would split on import; give the plain uses white colors.
     std::vector<char> colored, plain;
     ts::vertexColorUse(*copy, colored, plain);
@@ -127,6 +128,32 @@ ScenePtr gltfScene(const aiScene& in)
         }
     }
     return copy;
+}
+
+// An unnamed material is no material. Each writer gets the name its game reader takes as none: COLLADA and
+// FBX read Assimp's DefaultMaterial that way, glTF an unnamed material. Other formats cannot say it.
+void nameNoMaterial(aiScene& scene, const std::string& formatId)
+{
+    const char* name = formatId == "collada" || formatId == "fbx" ? "DefaultMaterial" : formatId == "gltf2" ? kUnnamedMaterial : "NoMaterial";
+    for (unsigned i = 0; i < scene.mNumMaterials; ++i) {
+        aiString current;
+        if (scene.mMaterials[i]->Get(AI_MATKEY_NAME, current) != aiReturn_SUCCESS || !current.length) {
+            const aiString value(name);
+            scene.mMaterials[i]->RemoveProperty(AI_MATKEY_NAME);
+            scene.mMaterials[i]->AddProperty(&value, AI_MATKEY_NAME);
+        }
+    }
+}
+
+bool unnamedMaterial(const aiScene& scene)
+{
+    for (unsigned i = 0; i < scene.mNumMaterials; ++i) {
+        aiString name;
+        if (scene.mMaterials[i]->Get(AI_MATKEY_NAME, name) != aiReturn_SUCCESS || !name.length) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool baseOrStart(const aiNode* node) { return hasPrefixI(node->mName.C_Str(), "base") || hasPrefixI(node->mName.C_Str(), "start"); }
@@ -256,6 +283,20 @@ ScenePtr fbxScene(const aiScene& in)
     walk(walk, copy->mRootNode);
     // The exporter drops the root node itself, so the real root moves under a fresh one.
     wrapRoot(*copy, "gdc_root", aiMatrix4x4());
+    // The writer takes these settings from the scene, which a source FBX filled with its own. The data is
+    // Y-up meters by now (the writer's default axes); the game reads FBX numbers in UnitScaleFactor cm.
+    if (!copy->mMetaData) {
+        copy->mMetaData = new aiMetadata;
+    }
+    aiMetadata& meta = *copy->mMetaData;
+    for (unsigned i = 0; i < meta.mNumProperties; ++i) {
+        const std::string key = meta.mKeys[i].C_Str();
+        if (key.find("Axis") != std::string::npos || key.find("UnitScaleFactor") != std::string::npos) {
+            meta.mKeys[i] = aiString("gdc_source_" + key);
+        }
+    }
+    meta.Add("UnitScaleFactor", 100.0);
+    meta.Add("OriginalUnitScaleFactor", 100.0);
     return copy;
 }
 
@@ -446,6 +487,9 @@ bool writeAssimp(const aiScene& scene, const Format& target, const nlohmann::jso
     }
     if (lodAnchorNeeded(current())) {
         anchorGameLod(edit(), r);
+    }
+    if (unnamedMaterial(current())) {
+        nameNoMaterial(edit(), target.id);
     }
     if (exporter.Export(&current(), target.exporterId(settings), path, 0, &props) != aiReturn_SUCCESS) {
         r.error = exporter.GetErrorString();

@@ -11,7 +11,7 @@
 namespace ts {
 
 constexpr int kExporterCollada = 124;
-constexpr int kExporterAssimp = 233;
+constexpr int kExporterAssimp = 247; // the engine's BNG_ASSIMP_CACHE_VERSION; the game re-imports on any other value
 constexpr int kMaxSetBits = 64 * 32;
 
 struct Box {
