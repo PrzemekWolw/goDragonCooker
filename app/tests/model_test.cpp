@@ -369,6 +369,28 @@ void axisFile(const std::string& path)
     }
 }
 
+std::string sameAs; // --same-as: reference model that must hold the same geometry
+
+void sameAsFile(const std::string& path)
+{
+    model::Model ref, m;
+    std::string error;
+    std::vector<std::string> warnings, ignored;
+    if (!ref.load(sameAs, error, warnings) || !m.load(path, error, warnings) || ref.isTs() || m.isTs()) {
+        report(path, "same-as", error.empty() ? "not an Assimp format" : error);
+        return;
+    }
+    const model::ValidationReport rep = model::compareSummaries(model::summarize(*ref.scene({}, ignored)), model::summarize(*m.scene({}, ignored)),
+                                                                model::Capabilities{}, model::Tolerance{});
+    std::string problem;
+    if (rep.verdict != model::Verdict::Pass) {
+        for (const std::string& line : rep.lines) {
+            problem += (problem.empty() ? "" : "; ") + line;
+        }
+    }
+    report(path, "same-as", problem);
+}
+
 bool namesOnly = false;
 
 // Checks an existing file for part names stored under another name, and repeated material names.
@@ -634,6 +656,10 @@ void testFile(const std::string& path)
         capsFile(path);
         return;
     }
+    if (!sameAs.empty()) {
+        sameAsFile(path);
+        return;
+    }
     if (axisOnly) {
         axisFile(path);
         return;
@@ -720,6 +746,17 @@ int main(int argc, char** argv)
             axisExpected = argv[++i][0] == 'Z' ? model::UpAxis::Z : model::UpAxis::Y;
         } else if (std::strcmp(argv[i], "--axis-ref") == 0 && i + 1 < argc) {
             axisRef = argv[++i];
+        } else if (std::strcmp(argv[i], "--same-as") == 0 && i + 1 < argc) {
+            sameAs = argv[++i];
+        } else if (std::strcmp(argv[i], "--settings") == 0 && i + 1 < argc) {
+            const nlohmann::json extra = nlohmann::json::parse(argv[++i], nullptr, false);
+            if (!extra.is_object()) {
+                std::fprintf(stderr, "--settings needs a JSON object\n");
+                return 2;
+            }
+            for (Target& t : targets) {
+                t.settings.update(extra);
+            }
         } else if (std::strcmp(argv[i], "--back") == 0) {
             convertBack = true;
         } else if (std::strcmp(argv[i], "--report") == 0 && i + 1 < argc) {
@@ -730,7 +767,7 @@ int main(int argc, char** argv)
     }
     if (inputs.empty() || ((!targets.empty() || capsOnly) && outDir.empty())) {
         std::fprintf(stderr, "usage: gdc_model_test [--verbose] [--allow-reject <filename>]... [--convert glb,dae,... --out <dir> "
-                             "[--back] [--report <file.json>]] <file-or-dir>...\n");
+                             "[--settings <json>] [--back] [--report <file.json>]] [--same-as <model>] <file-or-dir>...\n");
         return 2;
     }
     if (axisOnly && axisRef.empty()) {

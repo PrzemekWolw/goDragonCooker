@@ -293,6 +293,9 @@ if(GDC_BUILD_TESTS)
         --convert glb,dae,fbx,obj,x,cdae,dts
         --out "${CMAKE_CURRENT_BINARY_DIR}/selftest-hierarchy"
         --back "${GDC_TEST_HIERARCHY}")
+    add_test(NAME gdc_model_uv_sets COMMAND gdc_model_test
+        --same-as "${CMAKE_CURRENT_SOURCE_DIR}/app/tests/data/uv_seam_set0.dae"
+        "${CMAKE_CURRENT_SOURCE_DIR}/app/tests/data/uv_seam_set2.dae")
     add_test(NAME gdc_model_structure COMMAND gdc_model_test
         --corrupt-structure --out "${CMAKE_CURRENT_BINARY_DIR}" "${GDC_TEST_HIERARCHY}")
     add_test(NAME gdc_model_caps COMMAND gdc_model_test

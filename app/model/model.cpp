@@ -312,8 +312,13 @@ bool Model::load(const std::string& path, std::string& error, std::vector<std::s
     importer.SetPropertyInteger(AI_CONFIG_IMPORT_COLLADA_IGNORE_UP_DIRECTION, collada ? 1 : 0);
     importer.SetPropertyInteger(AI_CONFIG_IMPORT_COLLADA_USE_COLLADA_NAMES, collada ? 1 : 0);
     const unsigned flags = aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_SortByPType;
-    const aiScene* imported = repaired.empty() ? importer.ReadFile(path, flags)
-                                               : importer.ReadFileFromMemory(repaired.data(), repaired.size(), flags, "dae");
+    const aiScene* imported = repaired.empty() ? importer.ReadFile(path, 0)
+                                               : importer.ReadFileFromMemory(repaired.data(), repaired.size(), 0, "dae");
+    if (imported) {
+        // Vertex joining only compares the sets counted from 0 up to the first gap, so the sets are packed first.
+        compactChannels(*const_cast<aiScene*>(imported));
+        imported = importer.ApplyPostProcessing(flags);
+    }
     if (!imported) {
         error = importer.GetErrorString();
         if (error.empty()) {
@@ -330,7 +335,6 @@ bool Model::load(const std::string& path, std::string& error, std::vector<std::s
     if (ext == ".glb" || ext == ".gltf") {
         undoGltfPrimitiveNames(*loadedScene);
     }
-    compactChannels(*loadedScene);
     if (ext == ".glb" || ext == ".gltf") {
         ts::gltfColorsToSrgb(*loadedScene);
     }

@@ -1215,6 +1215,7 @@ def run_self_tests(target: dict, stage: Path):
     model_test = str(binaries["gdc_model_test"])
     converted = work_dir("model")
     run([model_test, "--convert", "glb,glb-draco,dae,cdae,dts", "--out", str(converted), "--back", str(model)], echo=True)
+    run([model_test, "--same-as", str(data / "uv_seam_set0.dae"), str(data / "uv_seam_set2.dae")], echo=True)
     hierarchy = data / "hierarchy.dae"
     hier_out = work_dir("hierarchy")
     run([model_test, "--convert", "glb,dae,fbx,obj,x,cdae,dts", "--out", str(hier_out), "--back", str(hierarchy)], echo=True)
